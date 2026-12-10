@@ -4,12 +4,19 @@
 
 ディスクの健全性（SMART）・空き容量・容量マップ・買い替え提案・価格ウォッチ・ニュースをひとつのデスクトップアプリで見守ります。  
 旧称: PCの健康チェッカー  
-制作者: [Alpha Script](https://alphascript-kyoto.github.io/as-homepage/)  
-リポジトリ: https://github.com/AlphaScript-kyoto/PC-Health-Checker
+制作者: [Alpha Script](https://alphascript.jp/)  
 
 **アプリ内からのファイル削除や商品の自動購入は行いません。**
 
 詳細な機能要件・判定条件・API・データ構造は、[`SPECIFICATION.md`](SPECIFICATION.md) を参照してください。
+
+## ダウンロードして使う
+
+開発環境は要りません。Releases から最新の ZIP をダウンロードして解凍し、`PC-Chekkun-0.3.0-portable.exe` を実行してください。
+
+- Releases: https://github.com/AlphaScript-kyoto/PC-Health-Checker/releases
+- SMART を正確に読むには `run_as_admin.bat` で管理者として起動してください。
+- アプリはトレイ常駐し、毎日自動で健康診断します。
 
 ## 0.3.0 の主な変更
 
@@ -31,7 +38,7 @@
 - **修正:** ディスク情報や SMART を取れなかったとき、合格や良好と表示しない。OSの状態と SMART は別々に表示する
 - **履歴:** 診断・アラート・価格の履歴は 180 日を過ぎると自動で削除する。ディスク別・商品別の最新履歴を探しやすくする索引も追加
 
-## 使い方
+## 開発する
 
 ### 必要環境
 
@@ -43,7 +50,8 @@
 ### 初回セットアップ
 
 ```powershell
-cd "C:\Users\akimi\Desktop\programming\pc-health-checker"
+git clone https://github.com/AlphaScript-kyoto/PC-Health-Checker.git
+cd PC-Health-Checker
 
 python -m venv backend\.venv
 .\backend\.venv\Scripts\Activate.ps1
@@ -142,36 +150,6 @@ release/
   （バッファは SMART 属性ではなく ATA IDENTIFY の旧項目。取れないときはモデル公称値を補完し、`8192 KB（公称値）` と表示します）
 - 総書込み量（ホスト） / 電源投入回数 / 使用時間
 - S.M.A.R.T. 属性テーブル（ID・項目名・現在値・最悪値・しきい値・生の値）
-
-## 各ファイルの役割
-
-| パス | 役割 |
-|------|------|
-| `SPECIFICATION.md` | 画面・機能・判定基準・API・データ保存・運用をまとめた詳細仕様書 |
-| `electron/main.ts` | ウィンドウ・トレイ・管理者昇格・Python 起動 |
-| `electron/preload.ts` | 画面向け安全 API（トークンの受け渡し、フォルダを開く依頼） |
-| `src/` | React UI（全タブ） |
-| `src/theme.ts` | 画面の色（ライト / ダーク / システム）。選んだ色はこのパソコンに覚えさせます |
-| `src/pages/SpacePage.tsx` | 容量マップ画面とスキャンの開始・中断・再開・再スキャン操作 |
-| `src/components/DiskDetailView.tsx` | ディスク詳細（一覧カード／詳細ウィンドウ共通） |
-| `src/pages/PricesPage.tsx` | 価格追跡・カタログ UI |
-| `src/components/PriceCharts.tsx` | 価格推移グラフ / Keepa 埋め込み |
-| `assets/icon.png` / `build/icon.ico` | アプリアイコン（ウィンドウ・トレイ・配布用） |
-| `scripts/build_backend.ps1` | Python バックエンドを PyInstaller で固める |
-| `scripts/build_release.ps1` | UI + バックエンド + portable exe を一括作成 |
-| `packaging/` | 配布同梱の readme / 管理者起動 bat |
-| `release/` | **配布用の完成物（ここを ZIP する）** |
-| `backend/app/` | FastAPI・スキャン・DB・価格・ニュース |
-| `backend/app/scanner.py` | 健康診断のあと容量マップを順に実行。二重進捗 |
-| `backend/app/local_guard.py` | ローカルAPIのトークンと Origin / Host の確認 |
-| `backend/app/main.py` | API 起動・毎日自動スキャンのスケジューラ |
-| `backend/app/collectors/disks.py` | SMART / 識別情報の収集（取得失敗は不明。OSの状態とは分ける） |
-| `backend/app/engine/risk.py` | リスク判定 |
-| `backend/app/db.py` | 履歴の保存。180日より古い履歴は削除し、ディスク別・商品別の索引を持つ |
-| `backend/app/startup.py` | Windows起動時の登録。配布版はアプリ本体を登録する |
-| `backend/app/space_scan.py` | 容量マップ用フォルダ走査 |
-| `requirements.txt` | Python 依存関係 |
-| `package.json` | Node / Electron 依存関係 |
 
 ## データ保存場所
 
