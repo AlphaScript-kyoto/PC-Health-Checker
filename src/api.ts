@@ -69,6 +69,7 @@ export const api = {
       method: 'PUT',
       body: body === undefined ? undefined : JSON.stringify(body),
     }),
+  delete: <T>(path: string) => request<T>(path, { method: 'DELETE' }),
 }
 
 export async function getHealth() {
@@ -105,6 +106,14 @@ export async function getScanProgress() {
 
 export async function getAlerts() {
   return api.get<import('./types').AlertItem[]>('/api/alerts')
+}
+
+export async function deleteAlert(id: number) {
+  return api.delete<{ ok?: boolean; id?: number }>(`/api/alerts/${id}`)
+}
+
+export async function deleteAllAlerts() {
+  return api.delete<{ ok?: boolean; dismissed?: number }>('/api/alerts')
 }
 
 export async function getRecommendations() {

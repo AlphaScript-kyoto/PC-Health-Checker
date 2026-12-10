@@ -60,7 +60,8 @@ def init_db() -> None:
                 title TEXT NOT NULL,
                 message TEXT NOT NULL,
                 device_id TEXT,
-                notified INTEGER NOT NULL DEFAULT 0
+                notified INTEGER NOT NULL DEFAULT 0,
+                dismissed INTEGER NOT NULL DEFAULT 0
             );
 
             CREATE TABLE IF NOT EXISTS known_disks (
@@ -110,6 +111,10 @@ def init_db() -> None:
                 ON price_history (fetched_at);
             """
         )
+        # 既存DBへの移行: alerts に dismissed 列が無ければ追加
+        cols = {row[1] for row in conn.execute("PRAGMA table_info(alerts)").fetchall()}
+        if "dismissed" not in cols:
+            conn.execute("ALTER TABLE alerts ADD COLUMN dismissed INTEGER NOT NULL DEFAULT 0")
         _ensure_default_settings(conn)
         _purge_expired(conn)
 
@@ -258,16 +263,41 @@ def add_alert(
         return int(cur.lastrowid)
 
 
-def get_recent_alerts(limit: int = 30) -> list[dict[str, Any]]:
+def get_recent_alerts(
+    limit: int = 30, include_dismissed: bool = False
+) -> list[dict[str, Any]]:
+    """最近のアラート。既定では削除済み（dismissed）を除く。
+
+    重複判定では include_dismissed=True で呼び、削除済みも含めて
+    同じアラートを再登録しないようにする。
+    """
+    where = "" if include_dismissed else "WHERE dismissed = 0"
     with connect() as conn:
         rows = conn.execute(
-            """
+            f"""
             SELECT id, created_at, level, title, message, device_id, notified
-            FROM alerts ORDER BY id DESC LIMIT ?
+            FROM alerts {where} ORDER BY id DESC LIMIT ?
             """,
             (limit,),
         ).fetchall()
     return [dict(row) for row in rows]
+
+
+def dismiss_alert(alert_id: int) -> bool:
+    """アラート1件を削除済みにする。削除済みは一覧に出さない。"""
+    with connect() as conn:
+        cur = conn.execute(
+            "UPDATE alerts SET dismissed = 1 WHERE id = ? AND dismissed = 0",
+            (alert_id,),
+        )
+        return cur.rowcount > 0
+
+
+def dismiss_all_alerts() -> int:
+    """未削除のアラートをすべて削除済みにする。件数を返す。"""
+    with connect() as conn:
+        cur = conn.execute("UPDATE alerts SET dismissed = 1 WHERE dismissed = 0")
+        return int(cur.rowcount)
 
 
 def upsert_known_disks(disks: list[dict[str, Any]]) -> dict[str, list[dict[str, Any]]]:

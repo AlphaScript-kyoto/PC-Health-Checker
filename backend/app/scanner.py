@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import logging
+import re
 import threading
 from datetime import datetime, timezone
 from typing import Any, Callable
@@ -15,6 +16,13 @@ from app.collectors.disks import (
 )
 
 log = logging.getLogger("pc-health.scanner")
+
+
+def _mask_device_id(device_id: str | None) -> str:
+    """表示用のデバイスID。生シリアルを出さない（sn:XXXX -> sn:****）。"""
+    if not device_id:
+        return ""
+    return re.sub(r"sn:[^|\s]+", "sn:****", str(device_id), flags=re.IGNORECASE)
 from app.collectors.inventory import collect_inventory
 from app.engine import evaluate
 from app.notify import notify
@@ -330,7 +338,7 @@ def run_scan(notify_alerts: bool = True, *, include_maps: bool = False) -> dict[
                     {
                         "level": "Watch",
                         "title": "新しいディスクを検出",
-                        "message": f"{disk.get('model')} (id={disk.get('device_id')})",
+                        "message": f"{disk.get('model')} (id={_mask_device_id(disk.get('device_id'))})",
                         "device_id": disk.get("device_id"),
                         "kind": "change",
                     }
@@ -343,7 +351,7 @@ def run_scan(notify_alerts: bool = True, *, include_maps: bool = False) -> dict[
                     {
                         "level": "Watch",
                         "title": "ディスクが消えました",
-                        "message": f"{disk.get('model')} (id={disk.get('device_id')})",
+                        "message": f"{disk.get('model')} (id={_mask_device_id(disk.get('device_id'))})",
                         "device_id": disk.get("device_id"),
                         "kind": "change",
                     }
@@ -364,7 +372,7 @@ def run_scan(notify_alerts: bool = True, *, include_maps: bool = False) -> dict[
             db.save_snapshot(evaluated["overall_status"], payload)
             db.save_disk_history(evaluated.get("disks") or [])
 
-            recent = db.get_recent_alerts(limit=40)
+            recent = db.get_recent_alerts(limit=40, include_dismissed=True)
             recent_keys = {
                 (a.get("level"), a.get("title"), a.get("message")) for a in recent[:15]
             }

@@ -194,6 +194,20 @@ def api_alerts() -> list[dict[str, Any]]:
     return db.get_recent_alerts()
 
 
+@app.delete("/api/alerts/{alert_id}")
+def api_delete_alert(alert_id: int) -> dict[str, Any]:
+    """アラート1件を削除済みにする。削除済みは一覧に出ず、再スキャンでも復活しない。"""
+    if not db.dismiss_alert(alert_id):
+        raise HTTPException(404, "alert not found")
+    return {"ok": True, "id": alert_id}
+
+
+@app.delete("/api/alerts")
+def api_delete_all_alerts() -> dict[str, Any]:
+    """未削除のアラートをすべて削除済みにする。"""
+    return {"ok": True, "dismissed": db.dismiss_all_alerts()}
+
+
 @app.get("/api/disks/{device_id}/history")
 def api_disk_history(device_id: str) -> list[dict[str, Any]]:
     return db.get_disk_history(device_id)

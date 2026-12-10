@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { getAbout, getAlerts, getStatus } from '../api'
+import { deleteAlert, deleteAllAlerts, getAbout, getAlerts, getStatus } from '../api'
 import { formatGb, formatPct, statusJa } from '../lib/format'
 import type { AboutInfo, AlertItem, StatusPayload } from '../types'
 
@@ -13,6 +13,11 @@ interface Props {
 
 function statusClass(status: string): string {
   return status.toLowerCase().replace(/\s+/g, '')
+}
+
+/** 生シリアルを隠す（sn:XXXX -> sn:****）。旧アラートの文面対策。 */
+function maskSerial(text: string): string {
+  return text.replace(/sn:[^|\s]+/gi, 'sn:****')
 }
 
 export function HomePage({
@@ -49,6 +54,28 @@ export function HomePage({
       cancelled = true
     }
   }, [showToast])
+
+  async function handleDeleteAlert(id: number | undefined) {
+    if (id === undefined) return
+    try {
+      await deleteAlert(id)
+      setAlerts((prev) => prev.filter((a) => a.id !== id))
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err)
+      showToast(`アラートの削除に失敗: ${message}`)
+    }
+  }
+
+  async function handleDeleteAllAlerts() {
+    if (alerts.length === 0) return
+    try {
+      await deleteAllAlerts()
+      setAlerts([])
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err)
+      showToast(`アラートの一括削除に失敗: ${message}`)
+    }
+  }
 
   const overall = status?.overall_status || 'Unknown'
   const inventory = status?.inventory || {}
@@ -177,7 +204,14 @@ export function HomePage({
       )}
 
       <section className="panel">
-        <h3>最近のアラート</h3>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+          <h3>最近のアラート</h3>
+          {alerts.length > 0 && (
+            <button type="button" className="linkish" onClick={handleDeleteAllAlerts}>
+              すべて削除
+            </button>
+          )}
+        </div>
         {alerts.length === 0 ? (
           <p className="muted" style={{ marginTop: 10 }}>
             まだアラートはありません。
@@ -194,9 +228,17 @@ export function HomePage({
                     <strong>{alert.title}</strong>
                   </div>
                   <p className="muted" style={{ margin: '6px 0 0' }}>
-                    {alert.message}
+                    {maskSerial(alert.message)}
                   </p>
                 </div>
+                <button
+                  type="button"
+                  className="linkish"
+                  onClick={() => handleDeleteAlert(alert.id)}
+                  aria-label="このアラートを削除"
+                >
+                  削除
+                </button>
                 {alert.kind === 'capacity' && (
                   <button
                     type="button"
