@@ -59,21 +59,53 @@ set "LOGDIR=%LOCALAPPDATA%\PCHealthChecker"
 if not exist "%LOGDIR%" mkdir "%LOGDIR%" >nul 2>&1
 set "LOG=%LOGDIR%\dev-launch.log"
 
-if "%SILENT%"=="1" (
-  rem コンソールは出さない。ログだけ残す。
-  call npm run dev > "%LOG%" 2>&1
-) else (
-  echo パソコンちぇっ君を起動しています（npm run dev）...
-  echo このウィンドウを閉じると開発サーバーも止まります。
-  echo 普段は run_app.vbs を使うと、この黒い画面は出ません。
-  echo.
-  call npm run dev
-  set "EXITCODE=%ERRORLEVEL%"
-  echo.
-  echo アプリが終了しました。エラーが出ていたら上のメッセージを確認してください。
-  echo ※ 「すでに起動しています」と出た場合は、トレイから終了して再実行してください。
-  pause
-  exit /b %EXITCODE%
+set "ELECTRON=%~dp0node_modules\electron\dist\electron.exe"
+if not exist "%ELECTRON%" (
+  if "%SILENT%"=="1" (
+    msg * "Electron が見つかりません。npm install を実行してください。"
+  ) else (
+    echo [エラー] Electron が見つかりません。先に npm install を実行してください。
+    pause
+  )
+  exit /b 1
 )
 
-exit /b %ERRORLEVEL%
+rem 普段の起動はビルド済み画面。Vite 開発サーバーは常駐させない。
+rem ソースの方が新しいときだけビルドし直す（毎回だと起動が遅くなる）。
+set "NEEDBUILD=0"
+if not exist "dist\index.html" set "NEEDBUILD=1"
+if not exist "dist-electron\main.js" set "NEEDBUILD=1"
+if "%NEEDBUILD%"=="0" (
+  powershell -NoProfile -Command "$src=(Get-ChildItem -Path electron,src -Recurse -File -Include *.ts,*.tsx,*.css | Sort-Object LastWriteTime -Descending | Select-Object -First 1).LastWriteTime; $out=(Get-Item dist\index.html,dist-electron\main.js | Sort-Object LastWriteTime | Select-Object -First 1).LastWriteTime; if ($src -gt $out) { exit 2 } else { exit 0 }"
+  if errorlevel 2 set "NEEDBUILD=1"
+)
+if "%NEEDBUILD%"=="1" goto needbuild
+goto launch
+
+:needbuild
+if not "%SILENT%"=="1" echo 画面ファイルが無いので、先に npm run build します...
+if "%SILENT%"=="1" (
+  call npm run build >> "%LOG%" 2>&1
+) else (
+  call npm run build
+)
+if errorlevel 1 (
+  if "%SILENT%"=="1" (
+    msg * "画面のビルドに失敗しました。ログを確認してください。"
+  ) else (
+    echo [エラー] npm run build に失敗しました。
+    pause
+  )
+  exit /b 1
+)
+
+:launch
+rem start で切り離す。npm やこのコンソールを起動中ずっと残さない。
+if not "%SILENT%"=="1" (
+  echo ビルド済みの画面で起動します。
+  echo この黒い画面は閉じて大丈夫です。アプリはトレイに残ります。
+  echo コードを直しながら見るときは、別途 npm run dev を使ってください。
+  echo.
+)
+start "" "%ELECTRON%" .
+exit /b 0

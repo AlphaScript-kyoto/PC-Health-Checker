@@ -227,17 +227,20 @@ export default function App() {
     }
   }, [monitorScan, showToast])
 
-  // 起動時は必ず健康診断スキャンを実行。
+  // プロセスを起動した最初のウィンドウだけ健康診断する（URL の boot=1）。
+  // トレイから開き直すたびに走らせると、閉じるたびに破棄した画面が毎回ディスクを読み直してしまう。
   // 開発時の StrictMode は Effect を一度片付けてからもう一度走らせる。
   // 先に「開始済み」にしてしまうと、片付けで消したタイマーが二度目に戻らない。
+  const bootScan = new URLSearchParams(window.location.search).get('boot') === '1'
   const runScanRef = useRef(runScan)
   runScanRef.current = runScan
   useEffect(() => {
+    if (!bootScan) return
     const timer = window.setTimeout(() => {
       void runScanRef.current()
     }, 1200)
     return () => window.clearTimeout(timer)
-  }, [])
+  }, [bootScan])
 
   // バックエンドの毎日スキャンなど、UI外で走った結果を取り込む。
   // scanning を依存に入れると、検知した瞬間の setScanning でこの Effect が止まり、監視が続かない。

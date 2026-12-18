@@ -874,7 +874,7 @@ async function openDiskDetailWindow(deviceId: string): Promise<boolean> {
   }
 }
 
-function createWindow() {
+function createWindow(bootScan = false) {
   const iconPath = resolveAppIconPath()
   mainWindow = new BrowserWindow({
     width: 1280,
@@ -899,18 +899,24 @@ function createWindow() {
   })
 
   hardenWindow(mainWindow)
-  void loadRenderer(mainWindow)
+  // boot=1 はプロセス起動時の最初のウィンドウだけ。トレイから作り直したときは付けない。
+  void loadRenderer(mainWindow, bootScan ? { boot: '1' } : undefined)
 
-  mainWindow.on('close', (e) => {
-    if (!quitting) {
-      e.preventDefault()
-      mainWindow?.hide()
-    }
-  })
-
+  // 閉じたらレンダラーを破棄する。隠すだけだと画面プロセスが居残る。
+  // アプリ自体はトレイとバックエンドのために終了しない。
   mainWindow.on('closed', () => {
     mainWindow = null
   })
+}
+
+function showMainWindow() {
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    if (mainWindow.isMinimized()) mainWindow.restore()
+    mainWindow.show()
+    mainWindow.focus()
+    return
+  }
+  createWindow(false)
 }
 
 function createTray() {
@@ -920,10 +926,7 @@ function createTray() {
     {
       label: 'ウィンドウを表示',
       click: () => {
-        if (mainWindow) {
-          mainWindow.show()
-          mainWindow.focus()
-        }
+        showMainWindow()
       },
     },
     {
@@ -966,10 +969,7 @@ function createTray() {
   ])
   tray.setContextMenu(menu)
   tray.on('double-click', () => {
-    if (mainWindow) {
-      mainWindow.show()
-      mainWindow.focus()
-    }
+    showMainWindow()
   })
 }
 
@@ -1055,20 +1055,14 @@ if (!gotLock) {
   takeoverFromNonElevatedPredecessor()
 
   app.on('second-instance', () => {
-    // トレイ常駐中に再起動されたら、既存ウィンドウを前面へ
-    if (!mainWindow || mainWindow.isDestroyed()) {
-      createWindow()
-    } else {
-      if (mainWindow.isMinimized()) mainWindow.restore()
-      mainWindow.show()
-      mainWindow.focus()
-    }
+    // トレイ常駐中に再起動されたら、既存ウィンドウを前面へ。閉じていれば作り直す。
+    showMainWindow()
   })
 
   app.whenReady().then(async () => {
     registerIpc()
     createTray()
-    createWindow()
+    createWindow(true)
     startBackend()
 
     try {
@@ -1105,6 +1099,6 @@ if (!gotLock) {
     tray = null
   })
 
-  // トレイ常駐のため、ウィンドウを全部閉じても app.quit() しない
+  // ウィンドウを閉じてもトレイとバックエンドは残す。画面プロセスはウィンドウとともに終わる。
   app.on('window-all-closed', () => {})
 }
